@@ -1,0 +1,34 @@
+[package]
+name = "yandex-music-tauri"
+version = "0.1.0"
+edition = "2021"
+description = "Fast unofficial Yandex Music desktop client (Tauri 2 + React, Rust backend, mpv)"
+license = "MIT"
+
+[[bin]]
+name = "yandex-music-tauri"
+path = "src/main.rs"
+
+[dependencies]
+# Desktop shell (WebView2 on Windows). Frontend is React+TS in ../src.
+tauri = { version = "2", features = [] }
+tauri-plugin-window-state = "2"
+
+# Async runtime + HTTP (rustls, no OpenSSL needed)
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+
+# Data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+md5 = "0.7"
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"

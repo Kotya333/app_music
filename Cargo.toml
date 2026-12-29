@@ -1,0 +1,33 @@
+[package]
+name = "yandex-music-rust"
+version = "0.1.0"
+edition = "2021"
+description = "Fast unofficial Yandex Music desktop client in Rust (Iced + mpv)"
+license = "MIT"
+
+[[bin]]
+name = "yandex-music-rust"
+path = "src/main.rs"
+
+[dependencies]
+# GUI (Iced 0.12, software tiny-skia renderer only).
+# wgpu is intentionally disabled (default-features = false): on machines with
+# a broken/old GPU driver, in VMs or over RDP, wgpu/DCX12/Vulkan adapter
+# enumeration can crash natively (STATUS_ACCESS_VIOLATION) before Iced even
+# gets a chance to fall back to tiny-skia. With wgpu off, Iced uses the
+# TinySkia compositor directly and never touches a GPU driver.
+iced = { version = "0.12", default-features = false, features = ["image", "tokio"] }
+
+# Async runtime + HTTP (rustls, no OpenSSL needed)
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+
+# Data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+md5 = "0.7"
+
+
+[profile.release]
+opt-level = 3
+lto = "thin"

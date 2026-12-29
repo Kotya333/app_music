@@ -1,0 +1,73 @@
+name: Build macOS app
+
+# Builds a universal (Apple Silicon + Intel) .dmg with mpv bundled inside,
+# so the recipient needs nothing else installed. The build is unsigned
+# (Apple notarization costs $99/year) — first launch needs right-click ->
+# Open. See MACOS.md.
+#
+# Run manually: Actions tab -> "Build macOS app" -> Run workflow.
+# Or push a tag like v0.1.0.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-mac:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Rust (arm64 + x86_64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Download bundled mpv builds (sidecars)
+        run: |
+          set -e
+          mkdir -p src-tauri/binaries /tmp/mpv-dl/arm /tmp/mpv-dl/intel
+          curl -L -o /tmp/mpv-dl/arm.tar.gz https://laboratory.stolendata.net/~djinn/mpv_osx/mpv-arm64-latest.tar.gz
+          curl -L -o /tmp/mpv-dl/intel.tar.gz https://laboratory.stolendata.net/~djinn/mpv_osx/mpv-latest.tar.gz
+          tar -xzf /tmp/mpv-dl/arm.tar.gz -C /tmp/mpv-dl/arm
+          tar -xzf /tmp/mpv-dl/intel.tar.gz -C /tmp/mpv-dl/intel
+          find_mpv() { find "$1" -type f -name mpv -perm -u+x | head -n 1; }
+          cp "$(find_mpv /tmp/mpv-dl/arm)" src-tauri/binaries/mpv-aarch64-apple-darwin
+          cp "$(find_mpv /tmp/mpv-dl/intel)" src-tauri/binaries/mpv-x86_64-apple-darwin
+          chmod +x src-tauri/binaries/mpv-*
+          ls -la src-tauri/binaries/
+
+      - name: Bundle mpv sidecar in this build only
+        run: |
+          python3 - <<'PYEOF'
+          import json, pathlib
+          p = pathlib.Path('src-tauri/tauri.conf.json')
+          conf = json.loads(p.read_text())
+          conf['bundle']['externalBin'] = ['binaries/mpv']
+          icons = conf['bundle'].get('icon', [])
+          if 'icons/icon.icns' not in icons:
+              icons.append('icons/icon.icns')
+          conf['bundle']['icon'] = icons
+          p.write_text(json.dumps(conf, indent=2, ensure_ascii=False) + '\n')
+          PYEOF
+
+      - name: Install frontend deps
+        run: npm install --no-audit --no-fund
+
+      - name: Build universal .dmg
+        run: npx tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Upload .dmg artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YMR-macOS
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
