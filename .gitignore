@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Dependencies
 node_modules/
 
@@ -55,3 +56,8 @@ Desktop.ini
 *.temp
 tmp/
 temp/
+=======
+/target
+.env.local
+token.txt
+>>>>>>> 780b492f248cd72bfe7110a5e0504eba3e987893
